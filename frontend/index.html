@@ -1,528 +1,121 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Пульт охраны — Умная система детекции оружия</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    @keyframes alarmPulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.85); border-color: #ef4444; }
-      50% { box-shadow: 0 0 35px 8px rgba(239, 68, 68, 0.55); border-color: #fca5a5; }
-    }
-    .alarm-active { animation: alarmPulse 0.8s infinite; }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101211">
+  <meta name="description" content="AegisEdge — пульт оператора системы обнаружения оружия.">
+  <title>AegisEdge — Мониторинг</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c9f36b'/%3E%3Cpath d='M16 5 25 9v8c0 5-9 10-9 10S7 22 7 17V9Z' fill='none' stroke='%23101211' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+<body>
+  <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4M7 11h3l2-4 2 7 2-3h2"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v12h14V8m-10 4h6"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3Z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/></symbol>
+    <symbol id="i-zone" viewBox="0 0 24 24"><path d="m5 5 14 2-2 12-13-3Z"/><path d="M3 3h4v4H3Zm14 2h4v4h-4Zm-2 12h4v4h-4ZM2 14h4v4H2Z"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m12 3 10 18H2Z"/><path d="M12 9v5m0 3v.1"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 6a8 8 0 0 1 13 3M5 15a8 8 0 0 0 13 3"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h3m4 0h9M4 17h9m4 0h3"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7Zm0 0v5h5M8 12h8m-8 4h5"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-12h-8Z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  </svg>
 
-  <!-- Верхний баннер тревоги -->
-  <div id="topAlarmBanner" class="hidden bg-red-600 text-white text-center py-2.5 px-4 font-bold text-base tracking-wider animate-pulse">
-    ⚠️ ВНИМАНИЕ! ОБНАРУЖЕНА ВООРУЖЁННАЯ УГРОЗА! ТРЕБУЕТСЯ НЕМЕДЛЕННАЯ ВЕРИФИКАЦИЯ ОПЕРАТОРОМ! ⚠️
+  <aside class="sidebar" aria-label="Главная навигация">
+    <a class="brand" href="#monitor" aria-label="AegisEdge — мониторинг">
+      <span class="brand-mark"><svg><use href="#i-shield"/></svg></span>
+      <span>Aegis<span class="brand-light">Edge</span><small>СИСТЕМА БЕЗОПАСНОСТИ</small></span>
+    </a>
+    <div class="workspace"><span class="workspace-icon">А</span><div>Корпус А<small>Локальный контур</small></div><svg class="icon"><use href="#i-chevron"/></svg></div>
+    <p class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</p>
+    <nav class="navigation">
+      <a class="nav-item active" href="#monitor" data-view="monitor" aria-current="page"><svg class="icon"><use href="#i-monitor"/></svg><span>Мониторинг</span><span class="nav-live"></span></a>
+      <a class="nav-item" href="#archive" data-view="archive"><svg class="icon"><use href="#i-archive"/></svg><span>Инциденты</span><span class="nav-count" id="archiveCount">0</span></a>
+      <a class="nav-item" href="#dispatch" data-view="dispatch"><svg class="icon"><use href="#i-radio"/></svg><span>Оповещения</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="system-health"><div class="health-heading"><span>Подключения</span><svg class="icon"><use href="#i-bolt"/></svg></div><div><span>Сервер</span><span id="backendHealth" class="health-value">Проверка</span></div><div><span>Edge-узел</span><span id="edgeHealth" class="health-value">Проверка</span></div><div><span>События</span><span id="socketHealth" class="health-value">Подключение</span></div><div><span>Транспорт</span><span id="transportHealth" class="health-value">—</span></div></div>
+      <button class="about-button" id="aboutButton"><svg class="icon"><use href="#i-info"/></svg>О системе</button>
+      <div class="operator"><span class="avatar">OP</span><div>Пульт оператора<small>Локальная сессия</small></div><span class="operator-dot"></span></div>
+    </div>
+  </aside>
+
+  <div class="app-shell">
+    <header class="topbar"><div class="breadcrumb"><svg class="icon"><use href="#i-shield"/></svg><span>Корпус А</span><span class="slash">/</span><strong id="breadcrumbView">Мониторинг</strong></div><div class="topbar-right"><span class="local-label">ЛОКАЛЬНЫЙ КОНТУР</span><span class="topbar-divider"></span><svg class="icon"><use href="#i-clock"/></svg><time id="wallClock">--:--:--</time></div></header>
+    <button id="globalAlert" class="global-alert" hidden><svg class="icon"><use href="#i-alert"/></svg><span>Обнаружена возможная угроза. Требуется проверка оператора.</span><strong>Открыть тревогу</strong></button>
+    <div id="connectionBanner" class="connection-banner" role="status" hidden>Нет связи с сервером. Показаны последние полученные данные; переподключаемся…</div>
+
+    <main>
+      <section id="view-monitor" class="view">
+        <div class="page-heading"><div><div class="eyebrow">ПУЛЬТ НАБЛЮДЕНИЯ</div><h1>Мониторинг</h1><p>Обнаружение угроз и контроль безопасности в реальном времени.</p></div><div id="overallStatus" class="status-pill"><span class="dot"></span><span>Проверка соединения</span></div></div>
+        <div class="stats-grid">
+          <article class="stat-card"><span class="stat-icon lime"><svg class="icon"><use href="#i-camera"/></svg></span><div><span class="stat-label">Видеопоток на связи</span><div class="stat-value"><span id="cameraCount">0</span><small>/ 1</small></div></div><span class="stat-note" id="cameraStatNote">Нет подключения</span></article>
+          <article class="stat-card"><span class="stat-icon amber"><svg class="icon"><use href="#i-alert"/></svg></span><div><span class="stat-label">Инциденты сегодня</span><div class="stat-value" id="todayCount">0</div></div><span class="stat-note" id="pendingStat">Нет активных тревог</span></article>
+          <article class="stat-card"><span class="stat-icon violet"><svg class="icon"><use href="#i-bolt"/></svg></span><div><span class="stat-label">Скорость обработки</span><div class="stat-value"><span id="fpsValue">—</span><small>FPS</small></div></div><span class="stat-note" id="deviceValue">YOLOv8 · Edge</span></article>
+        </div>
+
+        <div class="monitor-layout">
+          <div class="monitor-main">
+            <section class="panel video-panel"><div class="panel-heading"><div class="panel-title"><svg class="icon"><use href="#i-camera"/></svg><h2>Главный вход</h2><span class="subtle-tag">CAM-01</span></div><div class="panel-tools"><span id="streamStatus" class="stream-status">НЕТ СИГНАЛА</span><button class="icon-button" id="fullscreenButton" title="На весь экран" aria-label="Развернуть видеопоток"><svg class="icon"><use href="#i-expand"/></svg></button></div></div>
+              <div id="videoContainer" class="video-stage">
+                <div class="video-placeholder" id="videoPlaceholder"><div class="signal-art"><span></span><span></span><svg><use href="#i-camera"/></svg><i></i></div><h3 id="videoEmptyTitle">Ожидание видеопотока</h3><p id="videoEmptyText">Подключите Edge-узел или загрузите видео для анализа.</p><button class="button secondary small" id="retryStreamButton"><svg class="icon"><use href="#i-refresh"/></svg>Проверить подключение</button></div>
+                <img id="videoStream" alt="Видеопоток камеры главного входа" draggable="false" hidden>
+                <canvas id="zoneCanvas" tabindex="0" aria-label="Зона охраны: кликните минимум три точки, Enter — сохранить, Escape — отменить" hidden></canvas>
+                <div class="video-corner top-left"></div><div class="video-corner top-right"></div><div class="video-corner bottom-left"></div><div class="video-corner bottom-right"></div>
+                <div class="video-overlay"><span id="videoSourceLabel">ИСТОЧНИК НЕ ПОДКЛЮЧЁН</span><span id="videoDemoLabel" hidden>ДЕМО-РЕЖИМ</span></div>
+              </div>
+              <div class="zone-toolbar" id="zoneToolbar" hidden><span id="zoneHint">Укажите минимум 3 точки на изображении</span><div><button class="button ghost small" id="undoZoneButton">Убрать точку</button><button class="button secondary small" id="cancelZoneButton">Отмена</button><button class="button primary small" id="saveZoneButton" disabled>Сохранить</button></div></div>
+              <div class="video-footer"><span><span class="legend-square threat"></span>Обнаруженная угроза</span><span><span class="legend-square guard"></span>Зона охраны</span><button class="text-button" id="drawZoneButton" disabled><svg class="icon"><use href="#i-zone"/></svg>Настроить зону</button></div>
+            </section>
+
+            <section class="verification-card" id="verificationCard" aria-live="polite">
+              <div class="verification-idle" id="verificationIdle"><span class="idle-symbol"><svg><use href="#i-shield"/></svg></span><div><h2 id="idleTitle">Ожидание подключения</h2><p id="idleDescription">Статус наблюдения появится после подключения всех служб.</p></div><span class="idle-decoration" aria-hidden="true">AE</span></div>
+              <div id="activeAlert" hidden><div class="alert-header"><span class="alert-kicker"><svg class="icon"><use href="#i-alert"/></svg>ТРЕБУЕТСЯ ВЕРИФИКАЦИЯ</span><span class="countdown"><strong id="secondsLeft">10</strong> сек.</span></div><div class="alert-content"><button id="alertImageButton" class="alert-snapshot" aria-label="Открыть снимок тревоги"><img id="alertImage" alt="Кадр обнаружения угрозы"><svg class="icon"><use href="#i-expand"/></svg></button><div><h2 id="alertWeapon">Возможная угроза</h2><p id="alertLocation"></p><span id="alertConfidence" class="alert-confidence"></span></div></div><div class="timer-track"><div id="timerProgress"></div></div><p class="alert-explanation">Через 10 секунд без решения — автоматическая эскалация. Оповещения работают в режиме эмуляции.</p><div class="alert-actions"><button class="button danger" id="confirmAlertButton"><svg class="icon"><use href="#i-check"/></svg>Подтвердить угрозу</button><button class="button secondary" id="dismissAlertButton"><svg class="icon"><use href="#i-x"/></svg>Ложное срабатывание</button></div></div>
+            </section>
+
+            <section class="panel recent-panel"><div class="panel-heading"><div class="panel-title"><h2>Последние инциденты</h2><span class="subtle-tag" id="recentCount">0</span></div><a class="text-button" href="#archive">Весь архив<svg class="icon"><use href="#i-chevron"/></svg></a></div><div id="recentIncidents" class="recent-list"></div></section>
+          </div>
+
+          <aside class="settings-column" aria-label="Настройки детекции">
+            <section class="panel settings-panel"><div class="panel-heading"><div class="panel-title"><svg class="icon"><use href="#i-sliders"/></svg><h2>Параметры детекции</h2></div></div>
+              <div class="settings-body"><div class="field-heading"><label>Источник видео</label><span id="sourceBadge" class="tiny-tag">НЕ ПОДКЛЮЧЁН</span></div><div class="source-tabs" role="group" aria-label="Источник видео"><button id="webcamButton" class="selected"><svg class="icon"><use href="#i-camera"/></svg>Камера</button><button id="fileSourceButton"><svg class="icon"><use href="#i-file"/></svg>Видеофайл</button></div>
+                <label class="upload-area" id="uploadArea" for="videoUpload"><svg class="icon"><use href="#i-upload"/></svg><strong id="uploadTitle">Загрузить видео</strong><span id="uploadDescription">Перетащите файл или выберите его</span><span class="file-format">MP4 · WEBM · MOV · AVI</span></label><input id="videoUpload" class="visually-hidden" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-msvideo,.mp4,.webm,.mov,.avi" aria-label="Загрузить видео для анализа">
+                <div class="settings-divider"></div>
+                <form id="settingsForm"><fieldset id="settingsFields" disabled><div class="field-heading"><label for="confidenceSlider">Порог уверенности</label><output id="confidenceValue" for="confidenceSlider">45<span>%</span></output></div><input id="confidenceSlider" type="range" min="10" max="95" step="1" value="45"><div class="range-labels"><span>Чувствительность</span><span>Точность</span></div><p class="field-help">Минимальная уверенность модели для регистрации обнаружения.</p><div class="settings-divider"></div><div class="section-label">КОНТЕКСТНЫЕ ФИЛЬТРЫ</div>
+                  <label class="toggle-row" for="guardZoneToggle"><span><strong>Зона охраны</strong><small>Подавлять тревоги внутри полигона</small></span><input id="guardZoneToggle" type="checkbox" checked><span class="switch"></span></label>
+                  <div class="zone-summary"><span id="zoneSummary">Зона не задана</span><button type="button" class="text-button" id="clearZoneButton" disabled>Сбросить</button></div>
+                  <label class="toggle-row" for="uniformToggle"><span><strong>Распознавание формы</strong><small>Учитывать униформу сотрудников</small></span><input id="uniformToggle" type="checkbox" checked><span class="switch"></span></label><div class="settings-divider"></div>
+                  <label class="toggle-row demo-toggle" for="demoToggle"><span><strong>Демонстрационный режим</strong><small>Использовать телефон как угрозу</small></span><input id="demoToggle" type="checkbox" checked><span class="switch"></span></label>
+                </fieldset><button type="submit" id="applySettingsButton" class="button primary full-width" disabled><svg class="icon"><use href="#i-check"/></svg>Применить настройки</button><p class="save-status" id="saveStatus" role="status">Ожидание Edge-узла</p></form>
+              </div></section>
+            <div class="protocol-note"><span class="protocol-icon"><svg class="icon"><use href="#i-radio"/></svg></span><div><h3>Оповещения · эмуляция</h3><p>После подтверждения система записывает вызовы 112, ГБР и мессенджера в журнал.</p><a href="#dispatch" class="text-button">Открыть журнал<svg class="icon"><use href="#i-chevron"/></svg></a></div></div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="view-archive" class="view" hidden><div class="page-heading"><div><div class="eyebrow">ИСТОРИЯ НАБЛЮДЕНИЯ</div><h1>Архив инцидентов</h1><p>Последние 50 событий: обнаружения, решения и снимки.</p></div><button class="button secondary" id="refreshArchiveButton"><svg class="icon"><use href="#i-refresh"/></svg>Обновить</button></div><div class="panel"><div class="archive-toolbar"><label class="search-field"><svg class="icon"><use href="#i-search"/></svg><input id="archiveSearch" type="search" placeholder="Поиск по угрозе, камере или месту" aria-label="Поиск инцидентов"></label><select id="archiveFilter" aria-label="Статус инцидента"><option value="all">Все статусы</option><option value="PENDING">Ожидает проверки</option><option value="CONFIRMED">Подтверждён</option><option value="AUTO_CONFIRMED">Автоэскалация</option><option value="FALSE_POSITIVE">Ложное срабатывание</option></select></div><div class="table-scroll"><table><thead><tr><th>ИНЦИДЕНТ</th><th>ВРЕМЯ</th><th>КАМЕРА / МЕСТО</th><th>УВЕРЕННОСТЬ</th><th>СТАТУС</th><th>СНИМОК</th></tr></thead><tbody id="archiveBody"></tbody></table></div><div id="archiveEmpty" class="empty-state" hidden></div><div class="table-footer" id="archiveSummary">0 инцидентов</div></div></section>
+
+      <section id="view-dispatch" class="view" hidden><div class="page-heading"><div><div class="eyebrow">КАНАЛЫ РЕАГИРОВАНИЯ</div><h1>Журнал оповещений</h1><p>Последние 50 записей об эмуляции экстренного протокола.</p></div><span class="status-pill simulation"><svg class="icon"><use href="#i-info"/></svg>Режим эмуляции</span></div><div class="dispatch-notice"><svg class="icon"><use href="#i-info"/></svg><p>Это локальная демонстрация: записи в журнале не означают реальный вызов экстренных служб.</p></div><div id="dispatchList" class="dispatch-list"></div></section>
+      <footer class="page-footer"><span>AegisEdge <span class="footer-dot">·</span> Интеллектуальное видеонаблюдение</span><span id="lastSync">Ожидание данных</span></footer>
+    </main>
   </div>
 
-  <!-- Шапка -->
-  <header class="border-b border-slate-800 bg-slate-900/90 px-6 py-3 flex flex-wrap items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <div class="w-3 h-3 rounded-full bg-emerald-400 animate-ping"></div>
-      <h1 class="text-lg font-bold tracking-tight">🛡️ AegisEdge — Детекция оружия (YOLOv8)</h1>
-    </div>
-    <div class="flex items-center gap-3 text-xs">
-      <span id="mqttBadge" class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">MQTT: проверка...</span>
-      <span id="wsBadge" class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">WS: подключение...</span>
-    </div>
-  </header>
-
-  <!-- Навигация по вкладкам -->
-  <div class="px-6 pt-2 flex gap-2 border-b border-slate-800">
-    <button onclick="switchTab('monitor')" id="tab-monitor" class="px-4 py-2 text-sm font-semibold border-b-2 border-blue-500 text-blue-400">
-      📹 Мониторинг и тревоги
-    </button>
-    <button onclick="switchTab('archive')" id="tab-archive" class="px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-white">
-      🗂️ Архив инцидентов (<span id="incCount">0</span>)
-    </button>
-    <button onclick="switchTab('emergency')" id="tab-emergency" class="px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-white">
-      🚨 Пульт 112 / ГБР / Мессенджер (<span id="logCount">0</span>)
-    </button>
-  </div>
-
-  <!-- Вкладка 1: Мониторинг -->
-  <main id="view-monitor" class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
-    <!-- Левая колонка: Кнопки + Видеопоток + Фильтры -->
-    <div class="lg:col-span-8 space-y-3">
-
-      <!-- Панель инструментов прямо НАД видео -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="setWebcam()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 rounded-lg text-xs font-semibold">
-            📷 Вебка
-          </button>
-          <label class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-semibold cursor-pointer">
-            🎬 Видео (.MP4)
-            <input type="file" id="videoUpload" accept="video/*" class="hidden" onchange="uploadVideo(this)" />
-          </label>
-          <span class="text-slate-700">|</span>
-          <button onclick="toggleDrawZone()" id="btnDrawZone" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 rounded-lg text-xs font-semibold">
-            ✏️ Нарисовать зону
-          </button>
-          <button onclick="saveZone()" id="btnSaveZone" class="hidden px-3 py-1.5 bg-emerald-400 hover:bg-emerald-300 text-slate-950 rounded-lg text-xs font-bold">
-            ✅ Сохранить зону
-          </button>
-          <button onclick="clearZone()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs">
-            🗑️ Сбросить зону
-          </button>
-        </div>
-        <span id="sourceStatus" class="text-xs text-slate-400">Источник: Веб-камера</span>
-      </div>
-
-      <!-- Видеопоток -->
-      <div id="videoContainer" class="relative bg-black rounded-xl overflow-hidden border-2 border-slate-800 h-[56vh] flex items-center justify-center select-none">
-        <img id="videoStream" src="http://localhost:8001/video_feed" draggable="false" alt="Edge Video Stream" class="w-full h-full object-contain pointer-events-none select-none" />
-        <canvas id="zoneCanvas" class="absolute inset-0 w-full h-full cursor-crosshair hidden"></canvas>
-        <div id="drawHint" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-emerald-900/95 text-emerald-100 text-xs font-semibold px-4 py-1.5 rounded-full border border-emerald-400 shadow-lg pointer-events-none whitespace-nowrap">
-          ЛКМ — точка | ПКМ — отмена точки | Enter или «Сохранить зону» — применить
-        </div>
-      </div>
-
-      <!-- Настройки ML и контекстного фильтра -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-        <div>
-          <div class="flex justify-between text-xs mb-1">
-            <span class="text-slate-300 font-medium">Порог уверенности (Confidence)</span>
-            <span id="confVal" class="font-mono text-blue-400 font-bold">0.45</span>
-          </div>
-          <input type="range" id="confSlider" min="0.15" max="0.90" step="0.05" value="0.45"
-                 class="w-full accent-blue-500" oninput="updateConf(this.value)" />
-        </div>
-        <div class="space-y-1.5 text-xs">
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" id="chkZone" checked onchange="syncConfig()" class="accent-emerald-500 w-4 h-4" />
-            <span>Фильтр «Зона охраны» (игнор в зелёной области)</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" id="chkUniform" checked onchange="syncConfig()" class="accent-emerald-500 w-4 h-4" />
-            <span>Фильтр «Униформа» (HSV-анализ формы сотрудника)</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer text-amber-300">
-            <input type="checkbox" id="chkDemo" checked onchange="syncConfig()" class="accent-amber-500 w-4 h-4" />
-            <span>Демо-режим (триггер на телефон для теста на защите)</span>
-          </label>
-        </div>
-      </div>
-    </div>
-
-    <!-- Правая колонка: Карточка активной тревоги и мини-лог -->
-    <div class="lg:col-span-4 space-y-3">
-      <!-- Состояние "Всё спокойно" -->
-      <div id="idleCard" class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-center space-y-2">
-        <div class="text-3xl">🟢</div>
-        <h2 class="text-base font-bold text-emerald-400">Обстановка штатная</h2>
-        <p class="text-xs text-slate-400">Edge-узел анализирует видеопоток в реальном времени. Угроз не обнаружено.</p>
-      </div>
-
-      <!-- Карточка активной тревоги -->
-      <div id="alertCard" class="hidden bg-red-950/70 border-2 border-red-500 rounded-xl p-4 space-y-3 alarm-active">
-        <div class="flex items-center justify-between">
-          <span class="text-red-400 font-extrabold text-base flex items-center gap-2">🚨 ТРЕВОГА!</span>
-          <span id="timerBadge" class="bg-red-600 text-white font-mono text-xl font-black px-3 py-0.5 rounded-lg">10с</span>
-        </div>
-        <img id="alertImg" src="" alt="Кадр угрозы" class="w-full max-h-56 object-contain bg-black rounded-lg border border-red-500/60" />
-        <div class="text-xs space-y-1 bg-slate-950/60 p-2.5 rounded-lg">
-          <div><span class="text-slate-400">Класс:</span> <strong id="alertClass" class="text-red-300"></strong></div>
-          <div><span class="text-slate-400">Уверенность:</span> <strong id="alertConf"></strong></div>
-          <div><span class="text-slate-400">Локация:</span> <strong id="alertLoc"></strong></div>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="confirmAlert()" class="py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg text-xs">
-            ❗ ПОДТВЕРДИТЬ (112)
-          </button>
-          <button onclick="dismissAlert()" class="py-2.5 bg-slate-700 hover:bg-slate-600 text-white font-semibold rounded-lg text-xs">
-            ✖ Ложная тревога
-          </button>
-        </div>
-      </div>
-
-      <!-- Быстрый фид последних уведомлений -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
-        <h3 class="text-xs font-semibold text-slate-300 mb-2 uppercase tracking-wider">⚡ Оперативные уведомления</h3>
-        <div id="liveFeed" class="space-y-1.5 max-h-60 overflow-y-auto text-xs">
-          <p class="text-slate-500">Ожидание событий...</p>
-        </div>
-      </div>
-    </div>
-  </main>
-
-  <!-- Вкладка 2: Архив инцидентов -->
-  <section id="view-archive" class="hidden p-6">
-    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-      <table class="w-full text-sm text-left">
-        <thead class="bg-slate-800/80 text-slate-300 uppercase text-xs">
-          <tr>
-            <th class="px-4 py-3">ID</th>
-            <th class="px-4 py-3">Время</th>
-            <th class="px-4 py-3">Камера / Локация</th>
-            <th class="px-4 py-3">Угроза</th>
-            <th class="px-4 py-3">Статус</th>
-            <th class="px-4 py-3">Кадр</th>
-          </tr>
-        </thead>
-        <tbody id="archiveBody" class="divide-y divide-slate-800"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- Вкладка 3: Пульт 112 / ГБР / Мессенджер -->
-  <section id="view-emergency" class="hidden p-6">
-    <div class="mb-4 bg-amber-950/40 border border-amber-600/40 text-amber-200 px-4 py-3 rounded-xl text-sm">
-      📡 <strong>Локальная эмуляция шлюзов (заглушка):</strong> никуда наружу не отправляется, пишется только в локальную БД.
-    </div>
-    <div id="emergencyList" class="space-y-3"></div>
-  </section>
-
-  <script>
-    let currentAlertId = null;
-
-    // Состояние рисования полигона по точкам
-    let drawMode = false;
-    let polygonPts = [];
-    let cursorPos = null;
-
-    const canvas = document.getElementById('zoneCanvas');
-    const ctx = canvas.getContext('2d');
-
-    function switchTab(name) {
-      ['monitor', 'archive', 'emergency'].forEach(t => {
-        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== name);
-        const btn = document.getElementById(`tab-${t}`);
-        btn.classList.toggle('border-blue-500', t === name);
-        btn.classList.toggle('text-blue-400', t === name);
-        btn.classList.toggle('border-transparent', t !== name);
-        btn.classList.toggle('text-slate-400', t !== name);
-      });
-    }
-
-    function addFeedItem(text, type = 'info') {
-      const feed = document.getElementById('liveFeed');
-      if (feed.firstElementChild?.tagName === 'P') feed.innerHTML = '';
-      const colors = {
-        danger: 'bg-red-950/80 border-red-600 text-red-200',
-        warn: 'bg-amber-950/80 border-amber-600 text-amber-200',
-        ok: 'bg-emerald-950/80 border-emerald-600 text-emerald-200',
-        info: 'bg-slate-800 border-slate-700 text-slate-200'
-      };
-      const div = document.createElement('div');
-      div.className = `p-2 rounded-lg border ${colors[type]}`;
-      div.innerHTML = `<span class="text-slate-400 font-mono">[${new Date().toLocaleTimeString()}]</span> ${text}`;
-      feed.prepend(div);
-    }
-
-    function showAlert(inc, seconds = 10) {
-      currentAlertId = inc.id;
-      document.getElementById('topAlarmBanner').classList.remove('hidden');
-      document.getElementById('idleCard').classList.add('hidden');
-      document.getElementById('alertCard').classList.remove('hidden');
-      document.getElementById('videoContainer').classList.add('alarm-active');
-      document.getElementById('alertImg').src = inc.image_path;
-      document.getElementById('alertClass').textContent = inc.weapon_class;
-      document.getElementById('alertConf').textContent = `${Math.round(inc.confidence * 100)}%`;
-      document.getElementById('alertLoc').textContent = inc.location;
-      document.getElementById('timerBadge').textContent = `${seconds}с`;
-    }
-
-    function hideAlert() {
-      currentAlertId = null;
-      document.getElementById('topAlarmBanner').classList.add('hidden');
-      document.getElementById('alertCard').classList.add('hidden');
-      document.getElementById('idleCard').classList.remove('hidden');
-      document.getElementById('videoContainer').classList.remove('alarm-active');
-    }
-
-    async function confirmAlert() {
-      if (!currentAlertId) return;
-      await fetch(`/api/incidents/${currentAlertId}/confirm`, { method: 'POST' });
-    }
-
-    async function dismissAlert() {
-      if (!currentAlertId) return;
-      await fetch(`/api/incidents/${currentAlertId}/dismiss`, { method: 'POST' });
-    }
-
-    async function loadState() {
-      const res = await fetch('/api/state');
-      const data = await res.json();
-
-      const mqttBadge = document.getElementById('mqttBadge');
-      mqttBadge.textContent = data.mqtt_connected ? 'MQTT (Mosquitto): ONLINE' : 'MQTT: HTTP-фоллбэк';
-      mqttBadge.className = data.mqtt_connected
-        ? 'px-3 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700'
-        : 'px-3 py-1 rounded-full bg-amber-950 text-amber-300 border border-amber-700';
-
-      if (data.active_alert) showAlert(data.active_alert);
-      renderArchive(data.incidents);
-      renderEmergencyLogs(data.emergency_logs);
-    }
-
-    function renderArchive(list) {
-      document.getElementById('incCount').textContent = list.length;
-      const body = document.getElementById('archiveBody');
-      body.innerHTML = list.map(i => {
-        const badge = {
-          CONFIRMED: 'bg-red-600 text-white',
-          AUTO_CONFIRMED: 'bg-red-700 text-white',
-          FALSE_POSITIVE: 'bg-slate-700 text-slate-300',
-          PENDING: 'bg-amber-600 text-white'
-        }[i.status] || 'bg-slate-700';
-        return `
-          <tr class="hover:bg-slate-800/40">
-            <td class="px-4 py-3 font-mono">#${i.id}</td>
-            <td class="px-4 py-3 text-slate-300">${i.timestamp}</td>
-            <td class="px-4 py-3">${i.camera_id} — ${i.location}</td>
-            <td class="px-4 py-3 font-bold text-red-400">${i.weapon_class} (${Math.round(i.confidence * 100)}%)</td>
-            <td class="px-4 py-3"><span class="px-2.5 py-1 rounded text-xs font-bold ${badge}">${i.status}</span></td>
-            <td class="px-4 py-3"><a href="${i.image_path}" target="_blank"><img src="${i.image_path}" class="w-20 h-12 object-cover rounded border border-slate-700" /></a></td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function renderEmergencyLogs(logs) {
-      document.getElementById('logCount').textContent = logs.length;
-      const box = document.getElementById('emergencyList');
-      box.innerHTML = logs.map(l => `
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div class="flex items-center justify-between mb-2">
-            <span class="font-bold text-red-400">🚨 ${l.channel} (Инцидент #${l.incident_id})</span>
-            <span class="text-xs font-mono text-slate-400">${l.timestamp}</span>
-          </div>
-          <pre class="text-xs bg-slate-950 p-3 rounded-lg text-emerald-300 overflow-x-auto">${JSON.stringify(l.payload, null, 2)}</pre>
-        </div>
-      `).join('');
-    }
-
-    async function setWebcam() {
-      await fetch('/api/edge/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source: 'webcam' })
-      });
-      document.getElementById('sourceStatus').textContent = 'Источник: Веб-камера';
-      addFeedItem('Переключено на веб-камеру', 'info');
-    }
-
-    async function uploadVideo(input) {
-      if (!input.files.length) return;
-      const fd = new FormData();
-      fd.append('file', input.files[0]);
-      document.getElementById('sourceStatus').textContent = 'Загрузка...';
-      const res = await fetch('/api/upload_video', { method: 'POST', body: fd });
-      const data = await res.json();
-      document.getElementById('sourceStatus').textContent = `Файл: ${data.filename}`;
-      addFeedItem(`Загружен ролик: ${data.filename}`, 'ok');
-    }
-
-    function updateConf(val) {
-      document.getElementById('confVal').textContent = val;
-      syncConfig();
-    }
-
-    async function syncConfig() {
-      await fetch('/api/edge/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          confidence: parseFloat(document.getElementById('confSlider').value),
-          use_guard_zone: document.getElementById('chkZone').checked,
-          use_uniform_filter: document.getElementById('chkUniform').checked,
-          demo_mode: document.getElementById('chkDemo').checked,
-        })
-      });
-    }
-
-    // === Рисование полигона по точкам ===
-    function getVideoBounds() {
-      const img = document.getElementById('videoStream');
-      const cw = canvas.width, ch = canvas.height;
-      const nw = img.naturalWidth || cw, nh = img.naturalHeight || ch;
-      const scale = Math.min(cw / nw, ch / nh);
-      const vw = nw * scale, vh = nh * scale;
-      return { x: (cw - vw) / 2, y: (ch - vh) / 2, w: vw, h: vh };
-    }
-
-    function toggleDrawZone() {
-      if (drawMode) {
-        stopDrawMode();
-        return;
-      }
-      drawMode = true;
-      polygonPts = [];
-      cursorPos = null;
-      canvas.classList.remove('hidden');
-      canvas.width = canvas.clientWidth;
-      canvas.height = canvas.clientHeight;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      document.getElementById('drawHint').classList.remove('hidden');
-      document.getElementById('btnSaveZone').classList.remove('hidden');
-      const btn = document.getElementById('btnDrawZone');
-      btn.textContent = '✖ Отмена';
-      btn.className = 'px-3 py-1.5 bg-amber-600 hover:bg-amber-500 rounded-lg text-xs font-semibold';
-    }
-
-    function stopDrawMode() {
-      drawMode = false;
-      polygonPts = [];
-      cursorPos = null;
-      canvas.classList.add('hidden');
-      document.getElementById('drawHint').classList.add('hidden');
-      document.getElementById('btnSaveZone').classList.add('hidden');
-      const btn = document.getElementById('btnDrawZone');
-      btn.textContent = '✏️ Нарисовать зону';
-      btn.className = 'px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 rounded-lg text-xs font-semibold';
-    }
-
-    canvas.addEventListener('click', (e) => {
-      if (!drawMode) return;
-      const rect = canvas.getBoundingClientRect();
-      const clickX = e.clientX - rect.left;
-      const clickY = e.clientY - rect.top;
-      const vb = getVideoBounds();
-      const nx = Math.min(1, Math.max(0, (clickX - vb.x) / vb.w));
-      const ny = Math.min(1, Math.max(0, (clickY - vb.y) / vb.h));
-      polygonPts.push([nx, ny]);
-      drawPreview();
-    });
-
-    canvas.addEventListener('mousemove', (e) => {
-      if (!drawMode || !polygonPts.length) return;
-      const rect = canvas.getBoundingClientRect();
-      cursorPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-      drawPreview();
-    });
-
-    canvas.addEventListener('contextmenu', (e) => {
-      if (!drawMode) return;
-      e.preventDefault();
-      polygonPts.pop();
-      drawPreview();
-    });
-
-    window.addEventListener('keydown', (e) => {
-      if (!drawMode) return;
-      if (e.key === 'Enter') saveZone();
-      if (e.key === 'Escape') stopDrawMode();
-    });
-
-    function drawPreview() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (!polygonPts.length) return;
-      const vb = getVideoBounds();
-
-      // Основной полигон
-      ctx.beginPath();
-      polygonPts.forEach((p, idx) => {
-        const x = vb.x + p[0] * vb.w;
-        const y = vb.y + p[1] * vb.h;
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      if (polygonPts.length >= 3) {
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
-        ctx.fill();
-      }
-      ctx.setLineDash([]);
-      ctx.strokeStyle = '#10b981';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-
-      // Пунктирная линия к курсору
-      if (cursorPos) {
-        const last = polygonPts[polygonPts.length - 1];
-        ctx.beginPath();
-        ctx.moveTo(vb.x + last[0] * vb.w, vb.y + last[1] * vb.h);
-        ctx.lineTo(cursorPos.x, cursorPos.y);
-        ctx.setLineDash([6, 6]);
-        ctx.strokeStyle = '#6ee7b7';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-
-      // Точки вершин
-      polygonPts.forEach((p, idx) => {
-        const x = vb.x + p[0] * vb.w;
-        const y = vb.y + p[1] * vb.h;
-        ctx.fillStyle = idx === 0 ? '#facc15' : '#34d399';
-        ctx.beginPath();
-        ctx.arc(x, y, 5, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    }
-
-    async function saveZone() {
-      if (polygonPts.length < 3) {
-        addFeedItem('Поставь хотя бы 3 точки для зоны охраны', 'warn');
-        return;
-      }
-      const ptsToSave = [...polygonPts];
-      stopDrawMode();
-      document.getElementById('chkZone').checked = true;
-
-      await fetch('/api/edge/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guard_zone: ptsToSave, use_guard_zone: true })
-      });
-      addFeedItem(`🟩 Зона охраны сохранена (${ptsToSave.length} точек) и отправлена на Edge`, 'ok');
-    }
-
-    async function clearZone() {
-      stopDrawMode();
-      await fetch('/api/edge/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guard_zone: [] })
-      });
-      addFeedItem('Зона охраны сброшена', 'info');
-    }
-
-    // WebSocket подключение
-    function connectWS() {
-      const ws = new WebSocket(`ws://${location.host}/ws`);
-      const badge = document.getElementById('wsBadge');
-
-      ws.onopen = () => {
-        badge.textContent = 'WS: ONLINE';
-        badge.className = 'px-3 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700';
-      };
-
-      ws.onmessage = (e) => {
-        const msg = JSON.parse(e.data);
-        if (msg.type === 'NEW_ALERT') {
-          showAlert(msg.incident, msg.timeout);
-          addFeedItem(`🚨 Обнаружено: ${msg.incident.weapon_class}! Таймер 10 сек.`, 'danger');
-          loadState();
-        } else if (msg.type === 'TIMER_TICK') {
-          document.getElementById('timerBadge').textContent = `${msg.seconds_left}с`;
-        } else if (msg.type === 'EMERGENCY_DISPATCHED') {
-          hideAlert();
-          addFeedItem(`❗ ВЫЗВАНЫ 112 / МВД И ГБР по инциденту #${msg.incident.id} (${msg.incident.status})`, 'danger');
-          loadState();
-        } else if (msg.type === 'ALERT_DISMISSED') {
-          hideAlert();
-          addFeedItem(`✅ Инцидент #${msg.incident_id} помечен как False Positive.`, 'ok');
-          loadState();
-        }
-      };
-
-      ws.onclose = () => {
-        badge.textContent = 'WS: переподключение...';
-        badge.className = 'px-3 py-1 rounded-full bg-red-950 text-red-300 border border-red-700';
-        setTimeout(connectWS, 2000);
-      };
-    }
-
-    loadState();
-    connectWS();
-  </script>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="snapshotDialog" class="snapshot-dialog"><div class="dialog-heading"><h2 id="snapshotTitle">Снимок инцидента</h2><button class="icon-button" data-close-dialog="snapshotDialog" aria-label="Закрыть снимок"><svg class="icon"><use href="#i-x"/></svg></button></div><img id="snapshotImage" alt="Снимок инцидента"><p id="snapshotDetails"></p></dialog>
+  <dialog id="aboutDialog" class="about-dialog"><div class="dialog-heading"><h2>О системе AegisEdge</h2><button class="icon-button" data-close-dialog="aboutDialog" aria-label="Закрыть"><svg class="icon"><use href="#i-x"/></svg></button></div><p>Система обнаружения оружия на базе YOLOv8. Видеопоток обрабатывается локально на Edge-узле, события передаются на пульт оператора.</p><dl><div><dt>Верификация угрозы</dt><dd>10 секунд</dd></div><div><dt>Детекция</dt><dd>9 классов оружия</dd></div><div><dt>Обмен событиями</dt><dd>MQTT / HTTP + WebSocket</dd></div><div><dt>Хранение</dt><dd>Локальная база SQLite</dd></div></dl><p class="field-help">Оповещения 112, ГБР и мессенджера эмулируются. В деморежиме телефон также регистрируется как угроза.</p></dialog>
+  <noscript><div class="noscript">Для работы пульта необходимо включить JavaScript.</div></noscript>
 </body>
 </html>

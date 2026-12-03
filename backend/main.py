@@ -1,14 +1,16 @@
 import asyncio
 import json
+import math
 import shutil
+import time
 from pathlib import Path
 from typing import Optional
 
 import paho.mqtt.client as mqtt
 import requests
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -46,11 +48,13 @@ app.add_middleware(
 )
 
 app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "frontend")), name="frontend")
 
 # Глобальное состояние
 ws_clients: set[WebSocket] = set()
 active_alert: Optional[dict] = None
 active_timer_task: Optional[asyncio.Task] = None
+verification_deadline: float = 0.0
 main_loop: Optional[asyncio.AbstractEventLoop] = None
 mqtt_client: Optional[mqtt.Client] = None
 mqtt_connected = False
@@ -131,7 +135,7 @@ async def verification_countdown(incident: dict):
 
 
 async def handle_incoming_alert(data: dict):
-    global active_alert, active_timer_task
+    global active_alert, active_timer_task, verification_deadline
 
     # Если сейчас уже висит неподтверждённая тревога, не перебиваем таймер
     if active_alert is not None:
@@ -145,6 +149,7 @@ async def handle_incoming_alert(data: dict):
         location=data.get("location", "Главный вход (Корпус А)"),
     )
     active_alert = incident
+    verification_deadline = time.monotonic() + VERIFY_TIMEOUT_SEC
 
     # Сразу шлём первичное пуш-уведомление в лог мессенджера (как на диаграмме)
     push_log = add_emergency_log(incident["id"], "Мессенджер (Push)", {
@@ -218,6 +223,7 @@ async def index():
 async def get_state():
     return {
         "active_alert": active_alert,
+        "seconds_left": max(0, math.ceil(verification_deadline - time.monotonic())) if active_alert else None,
         "incidents": get_all_incidents(),
         "emergency_logs": get_emergency_logs(),
         "mqtt_connected": mqtt_connected,
@@ -234,6 +240,8 @@ async def receive_edge_alert_http(payload: dict):
 @app.post("/api/incidents/{incident_id}/confirm")
 async def confirm_incident(incident_id: int):
     global active_alert, active_timer_task
+    if not active_alert or active_alert["id"] != incident_id:
+        raise HTTPException(status_code=409, detail="Тревога уже обработана")
     if active_timer_task:
         active_timer_task.cancel()
         active_timer_task = None
@@ -247,6 +255,8 @@ async def confirm_incident(incident_id: int):
 @app.post("/api/incidents/{incident_id}/dismiss")
 async def dismiss_incident(incident_id: int):
     global active_alert, active_timer_task
+    if not active_alert or active_alert["id"] != incident_id:
+        raise HTTPException(status_code=409, detail="Тревога уже обработана")
     if active_timer_task:
         active_timer_task.cancel()
         active_timer_task = None
@@ -269,19 +279,61 @@ class EdgeConfig(BaseModel):
 
 
 def push_config_to_edge(cfg: dict):
+    queued = False
     if mqtt_client and mqtt_connected:
-        mqtt_client.publish(MQTT_TOPIC_CONFIG, json.dumps(cfg))
+        queued = mqtt_client.publish(MQTT_TOPIC_CONFIG, json.dumps(cfg)).rc == mqtt.MQTT_ERR_SUCCESS
     try:
-        requests.post(f"{EDGE_HTTP_URL}/config", json=cfg, timeout=1.5)
-    except Exception:
-        pass
+        response = requests.post(f"{EDGE_HTTP_URL}/config", json=cfg, timeout=1.5)
+        response.raise_for_status()
+        return {"status": "applied", "state": response.json().get("state")}
+    except (requests.RequestException, ValueError):
+        if queued:
+            return {"status": "queued"}
+        raise HTTPException(status_code=503, detail="Edge-узел недоступен. Проверьте его подключение.")
+
+
+@app.get("/api/edge/status")
+async def get_edge_status():
+    def fetch_status():
+        try:
+            response = requests.get(f"{EDGE_HTTP_URL}/status", timeout=1.5)
+            response.raise_for_status()
+            return response.json()
+        except (requests.RequestException, ValueError):
+            raise HTTPException(status_code=503, detail="Edge-узел недоступен")
+
+    return await asyncio.to_thread(fetch_status)
+
+
+@app.get("/api/edge/video_feed")
+async def get_video_feed():
+    # Same-origin proxy: the operator's browser need not reach localhost:8001.
+    def open_stream():
+        try:
+            response = requests.get(f"{EDGE_HTTP_URL}/video_feed", stream=True, timeout=(2, 10))
+            response.raise_for_status()
+            return response
+        except requests.RequestException:
+            raise HTTPException(status_code=503, detail="Видеопоток недоступен")
+
+    response = await asyncio.to_thread(open_stream)
+
+    def frames():
+        try:
+            yield from response.iter_content(chunk_size=4096)
+        finally:
+            response.close()
+
+    return StreamingResponse(frames(), media_type=response.headers.get(
+        "content-type", "multipart/x-mixed-replace; boundary=frame"),
+        headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/edge/config")
 async def update_edge_config(cfg: EdgeConfig):
     data = {k: v for k, v in cfg.model_dump().items() if v is not None}
-    push_config_to_edge(data)
-    return {"status": "sent", "config": data}
+    result = await asyncio.to_thread(push_config_to_edge, data)
+    return {**result, "config": data}
 
 
 @app.post("/api/upload_video")
@@ -290,8 +342,8 @@ async def upload_video(file: UploadFile = File(...)):
     dest = VIDEOS_DIR / safe_name
     with dest.open("wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
-    push_config_to_edge({"source": str(dest)})
-    return {"status": "ok", "path": str(dest), "filename": safe_name}
+    result = await asyncio.to_thread(push_config_to_edge, {"source": str(dest)})
+    return {**result, "path": str(dest), "filename": safe_name}
 
 
 @app.websocket("/ws")
