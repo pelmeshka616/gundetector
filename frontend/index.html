@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Пульт охраны — Умная система детекции оружия</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes alarmPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.85); border-color: #ef4444; }
+      50% { box-shadow: 0 0 35px 8px rgba(239, 68, 68, 0.55); border-color: #fca5a5; }
+    }
+    .alarm-active { animation: alarmPulse 0.8s infinite; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+
+  <!-- Верхний баннер тревоги -->
+  <div id="topAlarmBanner" class="hidden bg-red-600 text-white text-center py-2.5 px-4 font-bold text-base tracking-wider animate-pulse">
+    ⚠️ ВНИМАНИЕ! ОБНАРУЖЕНА ВООРУЖЁННАЯ УГРОЗА! ТРЕБУЕТСЯ НЕМЕДЛЕННАЯ ВЕРИФИКАЦИЯ ОПЕРАТОРОМ! ⚠️
+  </div>
+
+  <!-- Шапка -->
+  <header class="border-b border-slate-800 bg-slate-900/90 px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-3 h-3 rounded-full bg-emerald-400 animate-ping"></div>
+      <h1 class="text-lg font-bold tracking-tight">🛡️ AegisEdge — Детекция оружия (YOLOv8)</h1>
+    </div>
+    <div class="flex items-center gap-3 text-xs">
+      <span id="mqttBadge" class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">MQTT: проверка...</span>
+      <span id="wsBadge" class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">WS: подключение...</span>
+    </div>
+  </header>
+
+  <!-- Навигация по вкладкам -->
+  <div class="px-6 pt-2 flex gap-2 border-b border-slate-800">
+    <button onclick="switchTab('monitor')" id="tab-monitor" class="px-4 py-2 text-sm font-semibold border-b-2 border-blue-500 text-blue-400">
+      📹 Мониторинг и тревоги
+    </button>
+    <button onclick="switchTab('archive')" id="tab-archive" class="px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-white">
+      🗂️ Архив инцидентов (<span id="incCount">0</span>)
+    </button>
+    <button onclick="switchTab('emergency')" id="tab-emergency" class="px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-white">
+      🚨 Пульт 112 / ГБР / Мессенджер (<span id="logCount">0</span>)
+    </button>
+  </div>
+
+  <!-- Вкладка 1: Мониторинг -->
+  <main id="view-monitor" class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <!-- Левая колонка: Кнопки + Видеопоток + Фильтры -->
+    <div class="lg:col-span-8 space-y-3">
+
+      <!-- Панель инструментов прямо НАД видео -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="setWebcam()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 rounded-lg text-xs font-semibold">
+            📷 Вебка
+          </button>
+          <label class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-semibold cursor-pointer">
+            🎬 Видео (.MP4)
+            <input type="file" id="videoUpload" accept="video/*" class="hidden" onchange="uploadVideo(this)" />
+          </label>
+          <span class="text-slate-700">|</span>
+          <button onclick="toggleDrawZone()" id="btnDrawZone" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 rounded-lg text-xs font-semibold">
+            ✏️ Нарисовать зону
+          </button>
+          <button onclick="saveZone()" id="btnSaveZone" class="hidden px-3 py-1.5 bg-emerald-400 hover:bg-emerald-300 text-slate-950 rounded-lg text-xs font-bold">
+            ✅ Сохранить зону
+          </button>
+          <button onclick="clearZone()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs">
+            🗑️ Сбросить зону
+          </button>
+        </div>
+        <span id="sourceStatus" class="text-xs text-slate-400">Источник: Веб-камера</span>
+      </div>
+
+      <!-- Видеопоток -->
+      <div id="videoContainer" class="relative bg-black rounded-xl overflow-hidden border-2 border-slate-800 h-[56vh] flex items-center justify-center select-none">
+        <img id="videoStream" src="http://localhost:8001/video_feed" draggable="false" alt="Edge Video Stream" class="w-full h-full object-contain pointer-events-none select-none" />
+        <canvas id="zoneCanvas" class="absolute inset-0 w-full h-full cursor-crosshair hidden"></canvas>
+        <div id="drawHint" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-emerald-900/95 text-emerald-100 text-xs font-semibold px-4 py-1.5 rounded-full border border-emerald-400 shadow-lg pointer-events-none whitespace-nowrap">
+          ЛКМ — точка | ПКМ — отмена точки | Enter или «Сохранить зону» — применить
+        </div>
+      </div>
+
+      <!-- Настройки ML и контекстного фильтра -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">Порог уверенности (Confidence)</span>
+            <span id="confVal" class="font-mono text-blue-400 font-bold">0.45</span>
+          </div>
+          <input type="range" id="confSlider" min="0.15" max="0.90" step="0.05" value="0.45"
+                 class="w-full accent-blue-500" oninput="updateConf(this.value)" />
+        </div>
+        <div class="space-y-1.5 text-xs">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chkZone" checked onchange="syncConfig()" class="accent-emerald-500 w-4 h-4" />
+            <span>Фильтр «Зона охраны» (игнор в зелёной области)</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chkUniform" checked onchange="syncConfig()" class="accent-emerald-500 w-4 h-4" />
+            <span>Фильтр «Униформа» (HSV-анализ формы сотрудника)</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer text-amber-300">
+            <input type="checkbox" id="chkDemo" checked onchange="syncConfig()" class="accent-amber-500 w-4 h-4" />
+            <span>Демо-режим (триггер на телефон для теста на защите)</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Правая колонка: Карточка активной тревоги и мини-лог -->
+    <div class="lg:col-span-4 space-y-3">
+      <!-- Состояние "Всё спокойно" -->
+      <div id="idleCard" class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-center space-y-2">
+        <div class="text-3xl">🟢</div>
+        <h2 class="text-base font-bold text-emerald-400">Обстановка штатная</h2>
+        <p class="text-xs text-slate-400">Edge-узел анализирует видеопоток в реальном времени. Угроз не обнаружено.</p>
+      </div>
+
+      <!-- Карточка активной тревоги -->
+      <div id="alertCard" class="hidden bg-red-950/70 border-2 border-red-500 rounded-xl p-4 space-y-3 alarm-active">
+        <div class="flex items-center justify-between">
+          <span class="text-red-400 font-extrabold text-base flex items-center gap-2">🚨 ТРЕВОГА!</span>
+          <span id="timerBadge" class="bg-red-600 text-white font-mono text-xl font-black px-3 py-0.5 rounded-lg">10с</span>
+        </div>
+        <img id="alertImg" src="" alt="Кадр угрозы" class="w-full max-h-56 object-contain bg-black rounded-lg border border-red-500/60" />
+        <div class="text-xs space-y-1 bg-slate-950/60 p-2.5 rounded-lg">
+          <div><span class="text-slate-400">Класс:</span> <strong id="alertClass" class="text-red-300"></strong></div>
+          <div><span class="text-slate-400">Уверенность:</span> <strong id="alertConf"></strong></div>
+          <div><span class="text-slate-400">Локация:</span> <strong id="alertLoc"></strong></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="confirmAlert()" class="py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg text-xs">
+            ❗ ПОДТВЕРДИТЬ (112)
+          </button>
+          <button onclick="dismissAlert()" class="py-2.5 bg-slate-700 hover:bg-slate-600 text-white font-semibold rounded-lg text-xs">
+            ✖ Ложная тревога
+          </button>
+        </div>
+      </div>
+
+      <!-- Быстрый фид последних уведомлений -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+        <h3 class="text-xs font-semibold text-slate-300 mb-2 uppercase tracking-wider">⚡ Оперативные уведомления</h3>
+        <div id="liveFeed" class="space-y-1.5 max-h-60 overflow-y-auto text-xs">
+          <p class="text-slate-500">Ожидание событий...</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Вкладка 2: Архив инцидентов -->
+  <section id="view-archive" class="hidden p-6">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-800/80 text-slate-300 uppercase text-xs">
+          <tr>
+            <th class="px-4 py-3">ID</th>
+            <th class="px-4 py-3">Время</th>
+            <th class="px-4 py-3">Камера / Локация</th>
+            <th class="px-4 py-3">Угроза</th>
+            <th class="px-4 py-3">Статус</th>
+            <th class="px-4 py-3">Кадр</th>
+          </tr>
+        </thead>
+        <tbody id="archiveBody" class="divide-y divide-slate-800"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Вкладка 3: Пульт 112 / ГБР / Мессенджер -->
+  <section id="view-emergency" class="hidden p-6">
+    <div class="mb-4 bg-amber-950/40 border border-amber-600/40 text-amber-200 px-4 py-3 rounded-xl text-sm">
+      📡 <strong>Локальная эмуляция шлюзов (заглушка):</strong> никуда наружу не отправляется, пишется только в локальную БД.
+    </div>
+    <div id="emergencyList" class="space-y-3"></div>
+  </section>
+
+  <script>
+    let currentAlertId = null;
+
+    // Состояние рисования полигона по точкам
+    let drawMode = false;
+    let polygonPts = [];
+    let cursorPos = null;
+
+    const canvas = document.getElementById('zoneCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function switchTab(name) {
+      ['monitor', 'archive', 'emergency'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== name);
+        const btn = document.getElementById(`tab-${t}`);
+        btn.classList.toggle('border-blue-500', t === name);
+        btn.classList.toggle('text-blue-400', t === name);
+        btn.classList.toggle('border-transparent', t !== name);
+        btn.classList.toggle('text-slate-400', t !== name);
+      });
+    }
+
+    function addFeedItem(text, type = 'info') {
+      const feed = document.getElementById('liveFeed');
+      if (feed.firstElementChild?.tagName === 'P') feed.innerHTML = '';
+      const colors = {
+        danger: 'bg-red-950/80 border-red-600 text-red-200',
+        warn: 'bg-amber-950/80 border-amber-600 text-amber-200',
+        ok: 'bg-emerald-950/80 border-emerald-600 text-emerald-200',
+        info: 'bg-slate-800 border-slate-700 text-slate-200'
+      };
+      const div = document.createElement('div');
+      div.className = `p-2 rounded-lg border ${colors[type]}`;
+      div.innerHTML = `<span class="text-slate-400 font-mono">[${new Date().toLocaleTimeString()}]</span> ${text}`;
+      feed.prepend(div);
+    }
+
+    function showAlert(inc, seconds = 10) {
+      currentAlertId = inc.id;
+      document.getElementById('topAlarmBanner').classList.remove('hidden');
+      document.getElementById('idleCard').classList.add('hidden');
+      document.getElementById('alertCard').classList.remove('hidden');
+      document.getElementById('videoContainer').classList.add('alarm-active');
+      document.getElementById('alertImg').src = inc.image_path;
+      document.getElementById('alertClass').textContent = inc.weapon_class;
+      document.getElementById('alertConf').textContent = `${Math.round(inc.confidence * 100)}%`;
+      document.getElementById('alertLoc').textContent = inc.location;
+      document.getElementById('timerBadge').textContent = `${seconds}с`;
+    }
+
+    function hideAlert() {
+      currentAlertId = null;
+      document.getElementById('topAlarmBanner').classList.add('hidden');
+      document.getElementById('alertCard').classList.add('hidden');
+      document.getElementById('idleCard').classList.remove('hidden');
+      document.getElementById('videoContainer').classList.remove('alarm-active');
+    }
+
+    async function confirmAlert() {
+      if (!currentAlertId) return;
+      await fetch(`/api/incidents/${currentAlertId}/confirm`, { method: 'POST' });
+    }
+
+    async function dismissAlert() {
+      if (!currentAlertId) return;
+      await fetch(`/api/incidents/${currentAlertId}/dismiss`, { method: 'POST' });
+    }
+
+    async function loadState() {
+      const res = await fetch('/api/state');
+      const data = await res.json();
+
+      const mqttBadge = document.getElementById('mqttBadge');
+      mqttBadge.textContent = data.mqtt_connected ? 'MQTT (Mosquitto): ONLINE' : 'MQTT: HTTP-фоллбэк';
+      mqttBadge.className = data.mqtt_connected
+        ? 'px-3 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700'
+        : 'px-3 py-1 rounded-full bg-amber-950 text-amber-300 border border-amber-700';
+
+      if (data.active_alert) showAlert(data.active_alert);
+      renderArchive(data.incidents);
+      renderEmergencyLogs(data.emergency_logs);
+    }
+
+    function renderArchive(list) {
+      document.getElementById('incCount').textContent = list.length;
+      const body = document.getElementById('archiveBody');
+      body.innerHTML = list.map(i => {
+        const badge = {
+          CONFIRMED: 'bg-red-600 text-white',
+          AUTO_CONFIRMED: 'bg-red-700 text-white',
+          FALSE_POSITIVE: 'bg-slate-700 text-slate-300',
+          PENDING: 'bg-amber-600 text-white'
+        }[i.status] || 'bg-slate-700';
+        return `
+          <tr class="hover:bg-slate-800/40">
+            <td class="px-4 py-3 font-mono">#${i.id}</td>
+            <td class="px-4 py-3 text-slate-300">${i.timestamp}</td>
+            <td class="px-4 py-3">${i.camera_id} — ${i.location}</td>
+            <td class="px-4 py-3 font-bold text-red-400">${i.weapon_class} (${Math.round(i.confidence * 100)}%)</td>
+            <td class="px-4 py-3"><span class="px-2.5 py-1 rounded text-xs font-bold ${badge}">${i.status}</span></td>
+            <td class="px-4 py-3"><a href="${i.image_path}" target="_blank"><img src="${i.image_path}" class="w-20 h-12 object-cover rounded border border-slate-700" /></a></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderEmergencyLogs(logs) {
+      document.getElementById('logCount').textContent = logs.length;
+      const box = document.getElementById('emergencyList');
+      box.innerHTML = logs.map(l => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-red-400">🚨 ${l.channel} (Инцидент #${l.incident_id})</span>
+            <span class="text-xs font-mono text-slate-400">${l.timestamp}</span>
+          </div>
+          <pre class="text-xs bg-slate-950 p-3 rounded-lg text-emerald-300 overflow-x-auto">${JSON.stringify(l.payload, null, 2)}</pre>
+        </div>
+      `).join('');
+    }
+
+    async function setWebcam() {
+      await fetch('/api/edge/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source: 'webcam' })
+      });
+      document.getElementById('sourceStatus').textContent = 'Источник: Веб-камера';
+      addFeedItem('Переключено на веб-камеру', 'info');
+    }
+
+    async function uploadVideo(input) {
+      if (!input.files.length) return;
+      const fd = new FormData();
+      fd.append('file', input.files[0]);
+      document.getElementById('sourceStatus').textContent = 'Загрузка...';
+      const res = await fetch('/api/upload_video', { method: 'POST', body: fd });
+      const data = await res.json();
+      document.getElementById('sourceStatus').textContent = `Файл: ${data.filename}`;
+      addFeedItem(`Загружен ролик: ${data.filename}`, 'ok');
+    }
+
+    function updateConf(val) {
+      document.getElementById('confVal').textContent = val;
+      syncConfig();
+    }
+
+    async function syncConfig() {
+      await fetch('/api/edge/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          confidence: parseFloat(document.getElementById('confSlider').value),
+          use_guard_zone: document.getElementById('chkZone').checked,
+          use_uniform_filter: document.getElementById('chkUniform').checked,
+          demo_mode: document.getElementById('chkDemo').checked,
+        })
+      });
+    }
+
+    // === Рисование полигона по точкам ===
+    function getVideoBounds() {
+      const img = document.getElementById('videoStream');
+      const cw = canvas.width, ch = canvas.height;
+      const nw = img.naturalWidth || cw, nh = img.naturalHeight || ch;
+      const scale = Math.min(cw / nw, ch / nh);
+      const vw = nw * scale, vh = nh * scale;
+      return { x: (cw - vw) / 2, y: (ch - vh) / 2, w: vw, h: vh };
+    }
+
+    function toggleDrawZone() {
+      if (drawMode) {
+        stopDrawMode();
+        return;
+      }
+      drawMode = true;
+      polygonPts = [];
+      cursorPos = null;
+      canvas.classList.remove('hidden');
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      document.getElementById('drawHint').classList.remove('hidden');
+      document.getElementById('btnSaveZone').classList.remove('hidden');
+      const btn = document.getElementById('btnDrawZone');
+      btn.textContent = '✖ Отмена';
+      btn.className = 'px-3 py-1.5 bg-amber-600 hover:bg-amber-500 rounded-lg text-xs font-semibold';
+    }
+
+    function stopDrawMode() {
+      drawMode = false;
+      polygonPts = [];
+      cursorPos = null;
+      canvas.classList.add('hidden');
+      document.getElementById('drawHint').classList.add('hidden');
+      document.getElementById('btnSaveZone').classList.add('hidden');
+      const btn = document.getElementById('btnDrawZone');
+      btn.textContent = '✏️ Нарисовать зону';
+      btn.className = 'px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 rounded-lg text-xs font-semibold';
+    }
+
+    canvas.addEventListener('click', (e) => {
+      if (!drawMode) return;
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+      const vb = getVideoBounds();
+      const nx = Math.min(1, Math.max(0, (clickX - vb.x) / vb.w));
+      const ny = Math.min(1, Math.max(0, (clickY - vb.y) / vb.h));
+      polygonPts.push([nx, ny]);
+      drawPreview();
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (!drawMode || !polygonPts.length) return;
+      const rect = canvas.getBoundingClientRect();
+      cursorPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      drawPreview();
+    });
+
+    canvas.addEventListener('contextmenu', (e) => {
+      if (!drawMode) return;
+      e.preventDefault();
+      polygonPts.pop();
+      drawPreview();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!drawMode) return;
+      if (e.key === 'Enter') saveZone();
+      if (e.key === 'Escape') stopDrawMode();
+    });
+
+    function drawPreview() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!polygonPts.length) return;
+      const vb = getVideoBounds();
+
+      // Основной полигон
+      ctx.beginPath();
+      polygonPts.forEach((p, idx) => {
+        const x = vb.x + p[0] * vb.w;
+        const y = vb.y + p[1] * vb.h;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      if (polygonPts.length >= 3) {
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+        ctx.fill();
+      }
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Пунктирная линия к курсору
+      if (cursorPos) {
+        const last = polygonPts[polygonPts.length - 1];
+        ctx.beginPath();
+        ctx.moveTo(vb.x + last[0] * vb.w, vb.y + last[1] * vb.h);
+        ctx.lineTo(cursorPos.x, cursorPos.y);
+        ctx.setLineDash([6, 6]);
+        ctx.strokeStyle = '#6ee7b7';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Точки вершин
+      polygonPts.forEach((p, idx) => {
+        const x = vb.x + p[0] * vb.w;
+        const y = vb.y + p[1] * vb.h;
+        ctx.fillStyle = idx === 0 ? '#facc15' : '#34d399';
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    async function saveZone() {
+      if (polygonPts.length < 3) {
+        addFeedItem('Поставь хотя бы 3 точки для зоны охраны', 'warn');
+        return;
+      }
+      const ptsToSave = [...polygonPts];
+      stopDrawMode();
+      document.getElementById('chkZone').checked = true;
+
+      await fetch('/api/edge/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guard_zone: ptsToSave, use_guard_zone: true })
+      });
+      addFeedItem(`🟩 Зона охраны сохранена (${ptsToSave.length} точек) и отправлена на Edge`, 'ok');
+    }
+
+    async function clearZone() {
+      stopDrawMode();
+      await fetch('/api/edge/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guard_zone: [] })
+      });
+      addFeedItem('Зона охраны сброшена', 'info');
+    }
+
+    // WebSocket подключение
+    function connectWS() {
+      const ws = new WebSocket(`ws://${location.host}/ws`);
+      const badge = document.getElementById('wsBadge');
+
+      ws.onopen = () => {
+        badge.textContent = 'WS: ONLINE';
+        badge.className = 'px-3 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700';
+      };
+
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.type === 'NEW_ALERT') {
+          showAlert(msg.incident, msg.timeout);
+          addFeedItem(`🚨 Обнаружено: ${msg.incident.weapon_class}! Таймер 10 сек.`, 'danger');
+          loadState();
+        } else if (msg.type === 'TIMER_TICK') {
+          document.getElementById('timerBadge').textContent = `${msg.seconds_left}с`;
+        } else if (msg.type === 'EMERGENCY_DISPATCHED') {
+          hideAlert();
+          addFeedItem(`❗ ВЫЗВАНЫ 112 / МВД И ГБР по инциденту #${msg.incident.id} (${msg.incident.status})`, 'danger');
+          loadState();
+        } else if (msg.type === 'ALERT_DISMISSED') {
+          hideAlert();
+          addFeedItem(`✅ Инцидент #${msg.incident_id} помечен как False Positive.`, 'ok');
+          loadState();
+        }
+      };
+
+      ws.onclose = () => {
+        badge.textContent = 'WS: переподключение...';
+        badge.className = 'px-3 py-1 rounded-full bg-red-950 text-red-300 border border-red-700';
+        setTimeout(connectWS, 2000);
+      };
+    }
+
+    loadState();
+    connectWS();
+  </script>
+</body>
+</html>
