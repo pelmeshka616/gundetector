@@ -28,3 +28,7 @@ runs_weapon/yolov8_weapons/*
 runs_weapon/yolov8_weapons/weights/*
 !runs_weapon/yolov8_weapons/weights/best.pt
 yolo11n.pt
+
+.venv/
+
+.python/

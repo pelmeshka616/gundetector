@@ -72,11 +72,50 @@ gundetector/
 
 ⚙️ Установка
 
+Для закреплённых зависимостей используйте **Python 3.11 или 3.12**. Системный Python 3.14 не подходит для NumPy 1.26.4.
+
+Linux (CPU, без NVIDIA CUDA)
+
+Если Python 3.11 уже установлен:
+
+```bash
+python3.11 -m venv .venv
+```
+
+Если установлен только более новый Python, создайте окружение через [uv](https://docs.astral.sh/uv/getting-started/installation/), который скачает Python 3.11 автоматически:
+
+```bash
+uv venv --python 3.11 --seed .venv
+```
+
+Затем установите CPU-сборку PyTorch и остальные зависимости:
+
+```bash
+.venv/bin/python -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Запуск в двух терминалах из корня проекта (активация окружения не обязательна):
+
+```bash
+# Терминал 1: Backend и frontend
+.venv/bin/python -m uvicorn backend.main:app --port 8000
+```
+
+```bash
+# Терминал 2: Edge-узел
+.venv/bin/python -m edge.edge_node
+```
+
+Откройте `http://localhost:8000`. Веб-камера используется на машине, где запущен Edge. Если камеры нет, загрузите видео через пульт. При первом запуске Edge скачивает вспомогательную модель `yolov8n.pt` (нужен интернет).
+
+Для привычных команд `python` и `uvicorn` можно выполнить `source .venv/bin/activate` **в каждом терминале**. Не устанавливайте `uvicorn` через apt: проект использует пакет из своего окружения.
+
 Windows (NVIDIA GPU / CUDA)
 
 python -m venv venv
 venv\Scripts\activate
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu121
 pip install -r requirements.txt
 
 
@@ -89,7 +128,7 @@ macOS (Apple Silicon / MPS)
 
 python3 -m venv venv
 source venv/bin/activate
-pip install torch torchvision
+pip install torch==2.5.1 torchvision==0.20.1
 pip install -r requirements.txt
 
 

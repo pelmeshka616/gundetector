@@ -1,3 +1,6 @@
+# Python 3.11 or 3.12. Install the appropriate PyTorch build first (see README).
+torch==2.5.1
+torchvision==0.20.1
 fastapi==0.115.6
 uvicorn==0.34.0
 python-multipart==0.0.20
