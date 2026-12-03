@@ -1,5 +1,7 @@
 🛡️ AegisEdge — Умная система детекции оружия (YOLOv8)
 
+Проект создан для распознавания вооружённых людей в общественных местах и находится в стадии разработки.
+
 Децентрализованный программный комплекс превентивного обнаружения холодного и огнестрельного оружия в реальном времени на базе YOLOv8, FastAPI, MQTT (Mosquitto) и модуля контекстной фильтрации ложных срабатываний.
 
 🏗️ Архитектура системы
@@ -38,7 +40,7 @@ SQLite (incidents.db) для хранения архива инцидентов 
 
 Frontend (frontend/index.html)
 
-Веб-панель оператора (HTML + Tailwind CSS + Vanilla JS).
+Веб-панель оператора (HTML + CSS + Vanilla JS), без CDN и отдельной frontend-сборки.
 
 Лайв-трансляция с камеры, переключение источников (веб-камера / .mp4), настройка порога Confidence и фильтров.
 
@@ -56,7 +58,9 @@ gundetector/
 │   ├── context_filter.py    # Фильтры зоны охраны (полигон) и униформы (HSV)
 │   └── edge_node.py         # Инференс YOLOv8, MJPEG-стрим, отправка алертов
 ├── frontend/
-│   └── index.html           # Веб-панель пульта охраны
+│   ├── index.html           # Разметка пульта оператора
+│   ├── styles.css           # Адаптивный тёмный интерфейс
+│   └── app.js               # API, WebSocket, настройки и полигон
 ├── runs_weapon/
 │   └── yolov8_weapons/
 │       └── weights/
@@ -68,11 +72,50 @@ gundetector/
 
 ⚙️ Установка
 
+Для закреплённых зависимостей используйте **Python 3.11 или 3.12**. Системный Python 3.14 не подходит для NumPy 1.26.4.
+
+Linux (CPU, без NVIDIA CUDA)
+
+Если Python 3.11 уже установлен:
+
+```bash
+python3.11 -m venv .venv
+```
+
+Если установлен только более новый Python, создайте окружение через [uv](https://docs.astral.sh/uv/getting-started/installation/), который скачает Python 3.11 автоматически:
+
+```bash
+uv venv --python 3.11 --seed .venv
+```
+
+Затем установите CPU-сборку PyTorch и остальные зависимости:
+
+```bash
+.venv/bin/python -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Запуск в двух терминалах из корня проекта (активация окружения не обязательна):
+
+```bash
+# Терминал 1: Backend и frontend
+.venv/bin/python -m uvicorn backend.main:app --port 8000
+```
+
+```bash
+# Терминал 2: Edge-узел
+.venv/bin/python -m edge.edge_node
+```
+
+Откройте `http://localhost:8000`. Веб-камера используется на машине, где запущен Edge. Если камеры нет, загрузите видео через пульт. При первом запуске Edge скачивает вспомогательную модель `yolov8n.pt` (нужен интернет).
+
+Для привычных команд `python` и `uvicorn` можно выполнить `source .venv/bin/activate` **в каждом терминале**. Не устанавливайте `uvicorn` через apt: проект использует пакет из своего окружения.
+
 Windows (NVIDIA GPU / CUDA)
 
 python -m venv venv
 venv\Scripts\activate
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu121
 pip install -r requirements.txt
 
 
@@ -85,7 +128,7 @@ macOS (Apple Silicon / MPS)
 
 python3 -m venv venv
 source venv/bin/activate
-pip install torch torchvision
+pip install torch==2.5.1 torchvision==0.20.1
 pip install -r requirements.txt
 
 
@@ -120,3 +163,28 @@ python -m edge.edge_node
 
 
 После запуска откройте в браузере: http://localhost:8000
+
+### Пульт оператора
+
+Интерфейс доступен по адресу `http://localhost:8000` после запуска Backend.
+
+- **Мониторинг:** видеопоток, состояние подключений, FPS, проверка тревоги и последние инциденты.
+- **Параметры детекции:** выбор серверной веб-камеры или загрузка видео, порог уверенности, фильтры зоны и униформы, демонстрационный режим. Изменения фильтров применяются кнопкой «Применить настройки».
+- **Зона охраны:** выберите «Настроить зону» и поставьте минимум три точки на видео. Enter сохраняет полигон, Escape отменяет, правая кнопка мыши или Backspace удаляет последнюю точку. Внутри зоны тревоги подавляются.
+- **Архив:** поиск, фильтр по статусу и просмотр снимка для последних 50 инцидентов.
+- **Оповещения:** журнал локальной эмуляции 112, ГБР и мессенджера. Реальные вызовы служб не выполняются.
+
+Видеопоток и состояние Edge проходят через Backend (`/api/edge/video_feed`, `/api/edge/status`), поэтому в браузере используется один адрес. Если Edge работает на другой машине, задайте его адрес в `EDGE_HTTP_URL` в `backend/main.py`. При отсутствии Edge интерфейс показывает состояние подключения; анализ видео требует запущенного Edge-узла и весов модели.
+
+Таймер верификации управляется сервером. После перезагрузки панели отображается оставшееся время; если оператор не принимает решение за 10 секунд, Backend автоматически запускает эмуляцию оповещений.
+
+### Проверка интерфейса и API
+
+Frontend не требует Node.js или установки npm-пакетов. Для API-тестов в Python-окружении с зависимостями Backend установите `httpx` и выполните:
+
+```bash
+pip install httpx
+python -m unittest discover -s tests -v
+```
+
+Тесты используют временную SQLite-базу и подменяют подключение к Edge/MQTT. Веса YOLO и камера для них не нужны.
